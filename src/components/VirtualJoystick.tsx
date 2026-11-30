@@ -59,7 +59,11 @@ export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({
   const isCyan = accent === 'cyan';
 
   return (
-    <div className="flex flex-col items-center gap-1 select-none pointer-events-auto">
+    <div
+      role="group"
+      aria-label={`${labelTop}與${labelBottom}虛擬搖桿`}
+      className="flex flex-col items-center gap-1 select-none pointer-events-auto"
+    >
       <div
         ref={padRef}
         onPointerDown={handlePointerDown}

@@ -191,6 +191,7 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
                 訓練時間
               </span>
               <button
+                type="button"
                 onClick={onTogglePause}
                 className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold flex items-center gap-0.5 transition-colors ${
                   paused
@@ -198,7 +199,11 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
                     : 'bg-surface-high text-on-surface hover:text-hud-cyan'
                 }`}
               >
-                {paused ? <Play className="w-2.5 h-2.5" /> : <Pause className="w-2.5 h-2.5" />}
+                {paused ? (
+                  <Play className="w-2.5 h-2.5" aria-hidden="true" />
+                ) : (
+                  <Pause className="w-2.5 h-2.5" aria-hidden="true" />
+                )}
                 {paused ? '繼續 P' : '暫停 P'}
               </button>
             </div>
@@ -224,17 +229,17 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
 
               <div className="flex flex-col min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold text-sm text-hud-cyan-light">
+                  <h2 className="font-bold text-sm text-hud-cyan-light">
                     {subject.name}
-                  </span>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-muted">
+                  </h2>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-muted" lang="en">
                     {subject.enName}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${
                       isRunning
                         ? missionState.emergencyTriggered && !missionState.emergencyAcknowledged
-                          ? 'bg-hud-danger/25 text-hud-danger border border-hud-danger/50 animate-pulse'
+                          ? 'bg-hud-danger/25 text-hud-danger border border-hud-danger/50 motion-safe:animate-pulse'
                           : 'bg-hud-cyan/15 text-hud-cyan border border-hud-cyan/35'
                         : 'bg-surface-high text-on-surface-muted'
                     }`}
@@ -256,20 +261,28 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
                 </p>
 
                 {/* Progress bar when running */}
-                {isRunning && (
-                  <div className="w-full max-w-md h-1 bg-surface-high rounded-full mt-1.5 overflow-hidden">
+                {isRunning && (() => {
+                  const pct = Math.round(
+                    subject.isChecklist && subject.steps
+                      ? (checklistStepIndex / subject.steps.length) * 100
+                      : missionState.stageProgress * 100
+                  );
+                  return (
                     <div
-                      className="h-full bg-gradient-to-r from-hud-cyan to-hud-emerald transition-all duration-200"
-                      style={{
-                        width: `${Math.round(
-                          (subject.isChecklist && subject.steps
-                            ? (checklistStepIndex / subject.steps.length) * 100
-                            : missionState.stageProgress * 100)
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                )}
+                      role="progressbar"
+                      aria-label="目前科目執行進度"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={pct}
+                      className="w-full max-w-md h-1 bg-surface-high rounded-full mt-1.5 overflow-hidden"
+                    >
+                      <div
+                        className="h-full bg-gradient-to-r from-hud-cyan to-hud-emerald transition-all duration-200"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -277,6 +290,7 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
             <div className="flex items-center gap-2 shrink-0 flex-wrap">
               {isRunning && !subject.isChecklist && (
                 <button
+                  type="button"
                   onClick={onToggleMotors}
                   className={`px-2.5 py-2 rounded text-xs font-mono font-semibold border transition-colors ${
                     telemetry.motorsArmed
@@ -290,10 +304,11 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
 
               {isRunning && subject.id === 'F' && missionState.emergencyTriggered && !missionState.emergencyAcknowledged && (
                 <button
+                  type="button"
                   onClick={onAcknowledgeEmergency}
-                  className="px-3 py-2 rounded bg-hud-danger hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1.5 animate-pulse shadow-lg"
+                  className="px-3 py-2 rounded bg-hud-danger hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1.5 motion-safe:animate-pulse shadow-lg"
                 >
-                  <AlertTriangle className="w-4 h-4" />
+                  <AlertTriangle className="w-4 h-4" aria-hidden="true" />
                   緊急返航確認 [R]
                 </button>
               )}
@@ -301,35 +316,39 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
               {/* Primary CTA */}
               {!isRunning ? (
                 <button
+                  type="button"
                   onClick={onStartOrConfirm}
                   className="px-4 py-2 rounded bg-hud-amber hover:bg-hud-amber-bright text-[#1f1200] font-bold text-xs tracking-wide flex items-center gap-1.5 shadow-hud-amber transition-all"
                 >
-                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                   開始科目 [Enter]
                 </button>
               ) : subject.isChecklist ? (
                 <button
+                  type="button"
                   onClick={onStartOrConfirm}
                   className="px-4 py-2 rounded bg-hud-amber hover:bg-hud-amber-bright text-[#1f1200] font-bold text-xs tracking-wide flex items-center gap-1.5 shadow-hud-amber transition-all"
                 >
-                  <Check className="w-4 h-4" />
+                  <Check className="w-4 h-4" aria-hidden="true" />
                   完成檢查・確認 [Enter]
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={onAbortSubject}
                   className="px-3 py-2 rounded bg-hud-danger/15 hover:bg-hud-danger/30 border border-hud-danger/40 text-hud-danger font-semibold text-xs flex items-center gap-1 transition-colors"
                 >
-                  <Square className="w-3 h-3 fill-current" />
+                  <Square className="w-3 h-3 fill-current" aria-hidden="true" />
                   中止 (U)
                 </button>
               )}
 
               <button
+                type="button"
                 onClick={onSkipSubject}
                 className="px-3 py-2 rounded bg-surface-high/90 hover:bg-surface-bright border border-white/10 text-on-surface-muted hover:text-on-surface text-xs font-medium flex items-center gap-1 transition-colors"
               >
-                <SkipForward className="w-3.5 h-3.5" />
+                <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
                 略過
               </button>
             </div>
@@ -358,8 +377,10 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5" role="group" aria-label="輔助顯示開關">
               <button
+                type="button"
+                aria-pressed={showTrajectory}
                 onClick={onToggleTrajectory}
                 className={`px-2 py-1 rounded text-[11px] font-medium flex items-center gap-1 border transition-colors ${
                   showTrajectory
@@ -367,10 +388,12 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
                     : 'bg-surface-low border-white/10 text-on-surface-muted hover:text-on-surface'
                 }`}
               >
-                <Route className="w-3 h-3" />
+                <Route className="w-3 h-3" aria-hidden="true" />
                 航線
               </button>
               <button
+                type="button"
+                aria-pressed={showRadar}
                 onClick={onToggleRadar}
                 className={`px-2 py-1 rounded text-[11px] font-medium flex items-center gap-1 border transition-colors ${
                   showRadar
@@ -378,10 +401,12 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
                     : 'bg-surface-low border-white/10 text-on-surface-muted hover:text-on-surface'
                 }`}
               >
-                <Radar className="w-3 h-3" />
+                <Radar className="w-3 h-3" aria-hidden="true" />
                 俯視圖
               </button>
               <button
+                type="button"
+                aria-pressed={showJoystick}
                 onClick={onToggleJoystick}
                 className={`px-2 py-1 rounded text-[11px] font-medium flex items-center gap-1 border transition-colors ${
                   showJoystick
@@ -389,7 +414,7 @@ export const BottomTelemetryDeck: React.FC<BottomTelemetryDeckProps> = ({
                     : 'bg-surface-low border-white/10 text-on-surface-muted hover:text-on-surface'
                 }`}
               >
-                <Gamepad className="w-3 h-3" />
+                <Gamepad className="w-3 h-3" aria-hidden="true" />
                 搖桿
               </button>
             </div>

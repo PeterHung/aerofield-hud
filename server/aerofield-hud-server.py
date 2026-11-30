@@ -18,6 +18,32 @@ HUB_INTERNAL_URL = os.environ.get("HUB_INTERNAL_URL", "http://127.0.0.1:8083")
 HUB_PUBLIC_URL = os.environ.get("HUB_PUBLIC_URL", "https://hub.peterswork.dpdns.org/")
 PORT = int(os.environ.get("AEROFIELD_PORT", "8082"))
 
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self' https://static.cloudflareinsights.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com data:",
+        "img-src 'self' data: blob:",
+        "connect-src 'self' https://*.supabase.co https://*.peterswork.dpdns.org https://cloudflareinsights.com",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+    ]
+)
+
+SECURITY_HEADERS: tuple[tuple[str, str], ...] = (
+    ("Content-Security-Policy", CONTENT_SECURITY_POLICY),
+    ("X-Frame-Options", "DENY"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "strict-origin-when-cross-origin"),
+    ("Cross-Origin-Opener-Policy", "same-origin-allow-popups"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+    ("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()"),
+    ("Strict-Transport-Security", "max-age=31536000; includeSubDomains"),
+)
+
 
 class AerofieldHudHandler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {
@@ -100,11 +126,14 @@ class AerofieldHudHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(503, {"ok": False, "error": f"認證服務暫時無法使用：{exc}"})
 
     def end_headers(self) -> None:
+        """統一輸出快取策略與現代網頁安全標頭。"""
         req_path = self.path.split("?", 1)[0]
         if req_path.startswith("/assets/"):
             self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         elif not req_path.startswith("/api/"):
             self.send_header("Cache-Control", "no-cache, must-revalidate")
+        for header_name, header_value in SECURITY_HEADERS:
+            self.send_header(header_name, header_value)
         super().end_headers()
 
 

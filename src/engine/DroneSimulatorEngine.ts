@@ -427,6 +427,45 @@ export class DroneSimulatorEngine {
     this.fieldGroup.add(ring);
   }
 
+  private addGroundArc(
+    cx: number,
+    cz: number,
+    radius: number,
+    thetaStart: number,
+    thetaLength: number,
+    color: number,
+    thickness = 0.16,
+    segments = 72
+  ): void {
+    const geo = new THREE.RingGeometry(
+      Math.max(0.01, radius - thickness / 2),
+      radius + thickness / 2,
+      segments,
+      1,
+      thetaStart,
+      thetaLength
+    );
+    const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(cx, 0.029, cz);
+    this.fieldGroup.add(mesh);
+  }
+
+  private addDashedGroundCircle(
+    cx: number,
+    cz: number,
+    radius: number,
+    color: number,
+    dashCount = 36,
+    thickness = 0.08
+  ): void {
+    const step = (Math.PI * 2) / dashCount;
+    for (let i = 0; i < dashCount; i++) {
+      this.addGroundArc(cx, cz, radius, i * step, step * 0.55, color, thickness, 4);
+    }
+  }
+
   private rebuildField(): void {
     while (this.fieldGroup.children.length > 0) {
       this.fieldGroup.remove(this.fieldGroup.children[0]);
@@ -434,44 +473,84 @@ export class DroneSimulatorEngine {
 
     const dims = FIELD_DIMENSIONS[this.fieldClass];
     const halfL = dims.length / 2;
-    const halfW = dims.width / 2;
     const r = dims.circleRadius;
+    const rIn = dims.innerRadius;
+    const rOut = dims.outerRadius;
+    const southZ = dims.pilotSafetyZ;
+    const northZ = dims.farBoundaryZ;
 
-    // 1. Official White Perimeter Boundary
+    // 1. Official Airfield Airspace Boundary (I: 80x20m, II: 120x30m, III: 160x40m)
     this.addGroundLine(
       [
-        new THREE.Vector3(-halfL, 0, -halfW),
-        new THREE.Vector3(halfL, 0, -halfW),
-        new THREE.Vector3(halfL, 0, halfW),
-        new THREE.Vector3(-halfL, 0, halfW),
-        new THREE.Vector3(-halfL, 0, -halfW),
+        new THREE.Vector3(-halfL, 0, northZ),
+        new THREE.Vector3(halfL, 0, northZ),
+        new THREE.Vector3(halfL, 0, southZ),
+        new THREE.Vector3(-halfL, 0, southZ),
+        new THREE.Vector3(-halfL, 0, northZ),
       ],
-      0xf1f5f9,
-      0.18
+      0xe2e8f0,
+      0.16
     );
 
-    // Center Axis Lines
-    this.addGroundLine([new THREE.Vector3(-halfL, 0, 0), new THREE.Vector3(halfL, 0, 0)], 0xcbd5e1, 0.1);
-    this.addGroundLine([new THREE.Vector3(0, 0, -halfW), new THREE.Vector3(0, 0, halfW)], 0xcbd5e1, 0.1);
+    // P3–H–P7 Lateral Extension Line (z = 0, Subject D line & Subject E leg 1/5 extension line)
+    this.addGroundLine(
+      [new THREE.Vector3(-halfL, 0, 0), new THREE.Vector3(halfL, 0, 0)],
+      0xffffff,
+      0.14
+    );
 
-    // 2. Pilot Safety Line (South side, glowing aviation amber-red)
-    const safetyZ = halfW * 0.72;
-    this.addGroundLine([new THREE.Vector3(-halfL * 0.85, 0, safetyZ), new THREE.Vector3(halfL * 0.85, 0, safetyZ)], 0xf97316, 0.24);
+    // Center North-South Reference Line (H -> P4 -> North)
+    this.addGroundLine(
+      [new THREE.Vector3(0, 0, southZ), new THREE.Vector3(0, 0, northZ)],
+      0x94a3b8,
+      0.08
+    );
 
-    // 3. Dual Figure-8 Circles (Left & Right tangent at H/P1) + Inner Emergency Landing Rings
-    this.addGroundCircle(-r, 0, r, 0xffffff, 0.16);
-    this.addGroundCircle(r, 0, r, 0xffffff, 0.16);
-    this.addGroundCircle(-r, 0, r * 0.55, 0x38bdf8, 0.1);
-    this.addGroundCircle(r, 0, r * 0.55, 0x38bdf8, 0.1);
+    // 2. Pilot Safety Line (South side behind H, high-visibility aviation orange-red)
+    this.addGroundLine(
+      [new THREE.Vector3(-halfL * 0.9, 0, southZ), new THREE.Vector3(halfL * 0.9, 0, southZ)],
+      0xf97316,
+      0.26
+    );
 
-    // 4. H Helipad at (0, 0, 0)
+    // 3. AC 107-005D Dual Figure-8 Rings (Centers at (-R, -R) and (+R, -R))
+    // Outer figure-8 silhouette (smooth continuous RingGeometry arcs clipped cleanly at x = 0)
+    const clipAngle = Math.acos(r / rOut); // ~44.4 deg
+    // Left outer arc (x <= 0): thetaStart = clipAngle, thetaLength = 2*PI - 2*clipAngle
+    this.addGroundArc(-r, -r, rOut, clipAngle, Math.PI * 2 - 2 * clipAngle, 0xffffff, 0.18, 72);
+    // Right outer arc (x >= 0): thetaStart = -(PI - clipAngle), thetaLength = 2*(PI - clipAngle)
+    this.addGroundArc(r, -r, rOut, -(Math.PI - clipAngle), 2 * (Math.PI - clipAngle), 0xffffff, 0.18, 72);
+
+    // Inner circles (radius = 0.6 R, emergency landing zones for Subject F)
+    this.addGroundCircle(-r, -r, rIn, 0xffffff, 0.16);
+    this.addGroundCircle(r, -r, rIn, 0xffffff, 0.16);
+    // Subtle cyan tint inside inner circles for clear emergency zone visibility
+    const innerFillMat = new THREE.MeshBasicMaterial({
+      color: 0x0ea5e9,
+      transparent: true,
+      opacity: 0.1,
+      side: THREE.DoubleSide,
+    });
+    const leftInnerDisc = new THREE.Mesh(new THREE.CircleGeometry(rIn - 0.1, 48), innerFillMat);
+    leftInnerDisc.rotation.x = -Math.PI / 2;
+    leftInnerDisc.position.set(-r, 0.022, -r);
+    const rightInnerDisc = new THREE.Mesh(new THREE.CircleGeometry(rIn - 0.1, 48), innerFillMat);
+    rightInnerDisc.rotation.x = -Math.PI / 2;
+    rightInnerDisc.position.set(r, 0.022, -r);
+    this.fieldGroup.add(leftInnerDisc, rightInnerDisc);
+
+    // Centerline dashed guidance circles (radius = R, passing directly through P1-P7)
+    this.addDashedGroundCircle(-r, -r, r, 0xfbbf24, 32, 0.08);
+    this.addDashedGroundCircle(r, -r, r, 0xfbbf24, 32, 0.08);
+
+    // 4. H Helipad at (0, 0, 0) — South pocket midpoint between P3 and P7, directly behind P4 by R
     const padCanvas = document.createElement('canvas');
     padCanvas.width = 256;
     padCanvas.height = 256;
     const pctx = padCanvas.getContext('2d')!;
-    pctx.fillStyle = '#182436';
+    pctx.fillStyle = '#2563eb';
     pctx.beginPath();
-    pctx.arc(128, 128, 118, 0, Math.PI * 2);
+    pctx.arc(128, 128, 114, 0, Math.PI * 2);
     pctx.fill();
 
     pctx.strokeStyle = '#ffffff';
@@ -481,36 +560,50 @@ export class DroneSimulatorEngine {
     pctx.stroke();
 
     pctx.strokeStyle = '#00e5ff';
-    pctx.lineWidth = 5;
+    pctx.lineWidth = 4;
     pctx.beginPath();
-    pctx.arc(128, 128, 92, 0, Math.PI * 2);
+    pctx.arc(128, 128, 94, 0, Math.PI * 2);
     pctx.stroke();
 
     pctx.fillStyle = '#ffffff';
-    pctx.font = 'bold 124px "Space Grotesk", sans-serif';
+    pctx.font = 'bold 126px "Space Grotesk", sans-serif';
     pctx.textAlign = 'center';
     pctx.textBaseline = 'middle';
     pctx.fillText('H', 128, 134);
 
     const padTex = new THREE.CanvasTexture(padCanvas);
+    const padRadius = Math.min(2.2, Math.max(1.4, r * 0.24));
     const padMesh = new THREE.Mesh(
-      new THREE.CircleGeometry(1.5, 48),
+      new THREE.CircleGeometry(padRadius, 48),
       new THREE.MeshBasicMaterial({ map: padTex, transparent: true })
     );
     padMesh.rotation.x = -Math.PI / 2;
-    padMesh.position.set(0, 0.032, 0);
+    padMesh.position.set(0, 0.034, 0);
     this.fieldGroup.add(padMesh);
 
-    // 5. P1 - P8 Standard Cones
+    // Red outward-heading triangle marker directly in front of H (matches official CAA diagram)
+    const triShape = new THREE.Shape();
+    triShape.moveTo(0, 0.45);
+    triShape.lineTo(-0.3, -0.3);
+    triShape.lineTo(0.3, -0.3);
+    triShape.closePath();
+    const triMesh = new THREE.Mesh(
+      new THREE.ShapeGeometry(triShape),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+    );
+    triMesh.rotation.x = -Math.PI / 2;
+    triMesh.position.set(0, 0.036, -(padRadius + 0.65));
+    this.fieldGroup.add(triMesh);
+
+    // 5. P1 - P7 Official AC 107-005D Basic Practical Exam Cones (7 cones, no P8)
     const coneCoords: [number, number, string][] = [
-      [0, -r * 0.35, 'P1'],
-      [-r, 0, 'P2'],
-      [-r * 2, 0, 'P3'],
-      [0, -halfW, 'P4'],
-      [r, 0, 'P5'],
-      [r * 2, 0, 'P6'],
-      [halfL * 0.55, -halfW, 'P7'],
-      [-halfL * 0.55, -halfW, 'P8'],
+      [-r, -2 * r, 'P1'],     // Left circle 12 o'clock (far north)
+      [-2 * r, -r, 'P2'],     // Left circle 9 o'clock (far west)
+      [-r, 0, 'P3'],          // Left circle 6 o'clock (near south, collinear with H & P7)
+      [0, -r, 'P4'],          // Figure-8 center tangent intersection (directly ahead of H by R)
+      [r, -2 * r, 'P5'],      // Right circle 12 o'clock (far north)
+      [2 * r, -r, 'P6'],      // Right circle 3 o'clock (far east)
+      [r, 0, 'P7'],           // Right circle 6 o'clock (near south, collinear with P3 & H)
     ];
     coneCoords.forEach(([cx, cz, label]) => {
       this.fieldGroup.add(this.createPylon(cx, cz, label));
@@ -656,8 +749,8 @@ export class DroneSimulatorEngine {
 
     const dims = FIELD_DIMENSIONS[this.fieldClass];
     const r = dims.circleRadius;
-    const halfX = dims.length * 0.34;
-    const farZ = -dims.width * 0.72;
+    const halfX = dims.length * 0.36;
+    const farZ = dims.farBoundaryZ * 0.86;
     const windSign = this.windDir === 270 ? -1 : 1;
 
     this.trajectoryPulseMat = new THREE.MeshBasicMaterial({
@@ -673,15 +766,15 @@ export class DroneSimulatorEngine {
       const mat = new THREE.MeshBasicMaterial({
         color,
         transparent: true,
-        opacity: 0.75,
+        opacity: 0.78,
       });
       this.trajectoryGroup.add(new THREE.Mesh(geo, mat));
     };
 
-    const addHoverHalo = (x: number, y: number, z: number, color = 0x00e5ff) => {
+    const addHoverHalo = (x: number, y: number, z: number, color = 0x00e5ff, haloRadius = 0.95) => {
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.95, 0.055, 10, 36),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 })
+        new THREE.TorusGeometry(haloRadius, 0.055, 10, 36),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88 })
       );
       ring.rotation.x = Math.PI / 2;
       ring.position.set(x, y, z);
@@ -692,42 +785,48 @@ export class DroneSimulatorEngine {
       addHoverHalo(0, 1.5, 0, 0x00e5ff);
       addTube([new THREE.Vector3(0, 0.05, 0), new THREE.Vector3(0, 1.5, 0)], 0.05, 0x38bdf8);
     } else if (this.activeSubject === 'C') {
-      // Left circle CCW + Right circle CW at 1.5m altitude
+      // Official AC 107-005D Subject C:
+      // H(0,0) -> forward to P4(0,-R) -> Left Circle CCW (P4->P1->P2->P3->P4) -> Right Circle CW (P4->P5->P6->P7->P4) -> reverse back to H(0,0)
+      addTube([new THREE.Vector3(0, 1.55, 0), new THREE.Vector3(0, 1.55, -r)], 0.075, 0x6ffbbe, false);
+
       const leftPts: THREE.Vector3[] = [];
       const rightPts: THREE.Vector3[] = [];
-      const segs = 40;
+      const segs = 44;
       for (let i = 0; i <= segs; i++) {
         const a = (i / segs) * Math.PI * 2;
-        leftPts.push(new THREE.Vector3(-r + Math.cos(a) * r, 1.55, Math.sin(a) * r));
-        rightPts.push(new THREE.Vector3(r - Math.cos(a) * r, 1.55, Math.sin(a) * r));
+        leftPts.push(new THREE.Vector3(-r + Math.cos(a) * r, 1.55, -r + Math.sin(a) * r));
+        rightPts.push(new THREE.Vector3(r - Math.cos(a) * r, 1.55, -r + Math.sin(a) * r));
       }
       addTube(leftPts, 0.09, 0x00e5ff, true);
       addTube(rightPts, 0.09, 0xf59e0b, true);
       addHoverHalo(0, 1.55, 0, 0x6ffbbe);
+      addHoverHalo(0, 1.55, -r, 0x00e5ff);
     } else if (this.activeSubject === 'D') {
+      // Lateral maneuver along P3(-R, 0) -- H(0, 0) -- P7(+R, 0)
       addTube(
         [new THREE.Vector3(-r, 1.55, 0), new THREE.Vector3(0, 1.55, 0), new THREE.Vector3(r, 1.55, 0)],
-        0.08,
+        0.09,
         0x00e5ff
       );
       addHoverHalo(-r, 1.55, 0, 0xf59e0b);
-      addHoverHalo(0, 1.55, 0, 0x00e5ff);
+      addHoverHalo(0, 1.55, 0, 0x6ffbbe);
       addHoverHalo(r, 1.55, 0, 0xf59e0b);
     } else if (this.activeSubject === 'E') {
+      // Five-leg circuit: Leg 1 & Leg 5 strictly over P3-H-P7 extension line (z = 0)
       const alt = dims.circuitAltitude;
       const pts = [
         new THREE.Vector3(0, 1.5, 0),
-        new THREE.Vector3(windSign * halfX * 0.65, alt * 0.65, 0),
+        new THREE.Vector3(windSign * halfX * 0.65, alt * 0.72, 0),
         new THREE.Vector3(windSign * halfX, alt, 0),
         new THREE.Vector3(windSign * halfX, alt, farZ),
         new THREE.Vector3(-windSign * halfX, alt, farZ),
-        new THREE.Vector3(-windSign * halfX, alt * 0.72, 0),
+        new THREE.Vector3(-windSign * halfX, alt * 0.78, 0),
         new THREE.Vector3(0, 1.5, 0),
       ];
       addTube(pts, 0.14, 0x00e5ff, false);
       addHoverHalo(0, 1.5, 0, 0x6ffbbe);
-      addHoverHalo(windSign * halfX, alt, farZ, 0x00e5ff);
-      addHoverHalo(-windSign * halfX, alt, farZ, 0x00e5ff);
+      addHoverHalo(windSign * halfX, alt, farZ, 0x00e5ff, 1.4);
+      addHoverHalo(-windSign * halfX, alt, farZ, 0x00e5ff, 1.4);
     } else if (this.activeSubject === 'F') {
       const alt = dims.circuitAltitude;
       const circuitPts = [
@@ -737,15 +836,15 @@ export class DroneSimulatorEngine {
         new THREE.Vector3(-windSign * halfX, alt, farZ),
       ];
       addTube(circuitPts, 0.13, 0x38bdf8, false);
-      // Emergency glide slope into nearer inner circle
+      // Emergency glide slope directly into nearer inner circle center (-R, -R) or (+R, -R)
       addTube(
-        [new THREE.Vector3(windSign * halfX * 0.6, alt * 0.85, farZ * 0.65), new THREE.Vector3(windSign * r, 0.2, 0)],
-        0.14,
+        [new THREE.Vector3(windSign * halfX * 0.55, alt * 0.85, farZ * 0.7), new THREE.Vector3(windSign * r, 1.5, -r), new THREE.Vector3(windSign * r, 0.15, -r)],
+        0.13,
         0xf59e0b,
         false
       );
-      addHoverHalo(-r, 0.4, 0, 0xf59e0b);
-      addHoverHalo(r, 0.4, 0, 0xf59e0b);
+      addHoverHalo(-r, 0.35, -r, 0xf59e0b, dims.innerRadius * 0.85);
+      addHoverHalo(r, 0.35, -r, 0xf59e0b, dims.innerRadius * 0.85);
     }
   }
 
@@ -991,10 +1090,14 @@ export class DroneSimulatorEngine {
     const forwardZ = -Math.cos(this.yawRad);
 
     if (this.cameraMode === 'visual') {
-      // Pilot standing behind safety line looking across H pad toward drone
-      const pilotZ = dims.width * 0.78 + 3.5;
-      desiredPos.set(0, 2.8, pilotZ);
-      desiredLook.set(this.pos.x * 0.78, Math.max(1.0, this.pos.y * 0.9), this.pos.z * 0.78);
+      // Pilot standing behind safety line south of H looking north across H & figure-8 field
+      const pilotZ = dims.pilotSafetyZ + dims.circleRadius * 1.18;
+      desiredPos.set(0, 3.0 + dims.circleRadius * 0.12, pilotZ);
+      desiredLook.set(
+        this.pos.x * 0.72,
+        Math.max(0.8, this.pos.y * 0.88),
+        Math.min(-dims.circleRadius * 0.65, this.pos.z * 0.72 - dims.circleRadius * 0.45)
+      );
     } else if (this.cameraMode === 'chase') {
       // Smooth third-person behind drone tail
       desiredPos.set(this.pos.x - forwardX * 5.2, this.pos.y + 2.1, this.pos.z - forwardZ * 5.2);
@@ -1008,10 +1111,10 @@ export class DroneSimulatorEngine {
         this.pos.z + forwardZ * 20
       );
     } else {
-      // Top-down tactical overview
-      const topHeight = dims.length * 0.52;
-      desiredPos.set(0, topHeight, 0.1);
-      desiredLook.set(0, 0, 0);
+      // Top-down tactical overview centered on figure-8 field (0, -R)
+      const topHeight = dims.circleRadius * 5.4;
+      desiredPos.set(0, topHeight, -dims.circleRadius * 0.85);
+      desiredLook.set(0, 0, -dims.circleRadius * 0.9);
     }
 
     const lerpSpeed = this.cameraMode === 'fpv' ? 18 : 6.5;

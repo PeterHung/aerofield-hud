@@ -11,10 +11,14 @@ export interface FieldDimensions {
   fieldClass: FieldClass;
   label: string;
   weightDesc: string;
-  length: number; // X axis (East-West, meters): 80, 120, 160
-  width: number;  // Z axis (North-South, meters): 20, 30, 40
-  circleRadius: number; // Figure-8 radius
-  coneSpacing: number;  // Distance from H to outer circle centers
+  length: number;        // X axis (East-West, meters): 80, 120, 160
+  width: number;         // Z axis (North-South, meters): 20, 30, 40
+  centerDistance: number;// P3-P7 & dual circle center distance: 12, 18, 24
+  circleRadius: number;  // Figure-8 centerline radius R = d/2: 6, 9, 12
+  innerRadius: number;   // Inner circle radius (0.6 R): 3.6, 5.4, 7.2
+  outerRadius: number;   // Outer circle radius (1.4 R): 8.4, 12.6, 16.8
+  pilotSafetyZ: number;  // Safety line Z behind H (+Z south)
+  farBoundaryZ: number;  // North far boundary Z (-Z north)
   circuitAltitude: number; // Target cruise altitude for E/F (~20m)
 }
 

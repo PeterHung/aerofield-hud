@@ -216,73 +216,75 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   }
 
   return (
-    <div className="fixed inset-0 bg-[#070b14] text-on-surface flex items-center justify-center p-4 hud-dot-grid">
+    <main className="fixed inset-0 h-screen supports-[height:100dvh]:h-dvh bg-[#070b14] text-on-surface flex items-center justify-center p-4 hud-dot-grid">
       <div className="w-full max-w-md hud-glass-strong rounded-lg p-6 flex flex-col gap-5">
         {/* Aerospace Emblem Header */}
-        <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+        <header className="flex items-center gap-3 pb-4 border-b border-white/10">
           <div className="w-11 h-11 rounded-md bg-hud-cyan/15 border border-hud-cyan/40 flex items-center justify-center shadow-hud-cyan shrink-0">
             {phase === 'forbidden' || phase === 'error' ? (
-              <ShieldAlert className="w-6 h-6 text-hud-danger" />
+              <ShieldAlert className="w-6 h-6 text-hud-danger" aria-hidden="true" />
             ) : (
-              <ShieldCheck className="w-6 h-6 text-hud-cyan" />
+              <ShieldCheck className="w-6 h-6 text-hud-cyan" aria-hidden="true" />
             )}
           </div>
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="font-bold tracking-wider text-base text-hud-cyan-light">AEROFIELD HUD</span>
-              <span className="px-1.5 py-0.5 rounded bg-hud-cyan/15 border border-hud-cyan/30 text-[10px] font-mono text-hud-cyan">
+              <h1 className="font-bold tracking-wider text-base text-hud-cyan-light">AEROFIELD HUD</h1>
+              <span className="px-1.5 py-0.5 rounded bg-hud-cyan/15 border border-hud-cyan/30 text-[10px] font-mono text-hud-cyan" lang="en">
                 SSO PROTECTED
               </span>
             </div>
-            <span className="text-xs text-on-surface-muted mt-0.5">
+            <p className="text-xs text-on-surface-muted mt-0.5">
               無人多旋翼機基本級術科模擬器 · 存取驗證
-            </span>
+            </p>
           </div>
-        </div>
+        </header>
 
         {/* Status Body */}
         {phase === 'loading' ? (
-          <div className="py-6 flex flex-col items-center gap-3 text-center">
-            <RefreshCw className="w-7 h-7 text-hud-cyan animate-spin" />
+          <div className="py-6 flex flex-col items-center gap-3 text-center" role="status">
+            <RefreshCw className="w-7 h-7 text-hud-cyan motion-safe:animate-spin" aria-hidden="true" />
             <p className="text-sm font-medium text-hud-cyan-light">正在驗證 Supabase 跨站登入憑證…</p>
-            <p className="text-xs text-on-surface-muted font-mono">
+            <p className="text-xs text-on-surface-muted font-mono" lang="en">
               SYNCING SESSION WITH {config.sharedCookieDomain || 'peterswork.dpdns.org'}
             </p>
           </div>
         ) : phase === 'forbidden' ? (
           <div className="flex flex-col gap-4">
-            <div className="p-3.5 rounded bg-hud-danger/12 border border-hud-danger/40 text-xs text-red-200 leading-relaxed">
+            <div role="alert" className="p-3.5 rounded bg-hud-danger/12 border border-hud-danger/40 text-xs text-red-200 leading-relaxed">
               <p className="font-bold text-hud-danger mb-1">存取遭拒（403 Forbidden）</p>
               <p>{errorMessage || '目前登入的帳號不在允許使用名單內。'}</p>
             </div>
             <div className="flex flex-col gap-2">
               <button
+                type="button"
                 disabled={busy}
                 onClick={handleSignOut}
                 className="w-full py-2.5 rounded bg-hud-amber hover:bg-hud-amber-bright text-[#1f1200] font-bold text-xs flex items-center justify-center gap-2 transition-all"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4" aria-hidden="true" />
                 登出並切換其他帳號
               </button>
               <a
                 href={config.hubUrl}
                 className="w-full py-2.5 rounded bg-surface-high hover:bg-surface-bright border border-white/10 text-on-surface text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
               >
-                <ExternalLink className="w-3.5 h-3.5 text-hud-cyan" />
+                <ExternalLink className="w-3.5 h-3.5 text-hud-cyan" aria-hidden="true" />
                 返回 Peter&apos;s Work Hub
               </a>
             </div>
           </div>
         ) : phase === 'error' ? (
           <div className="flex flex-col gap-4">
-            <div className="p-3.5 rounded bg-hud-danger/12 border border-hud-danger/40 text-xs text-red-200 leading-relaxed">
+            <div role="alert" className="p-3.5 rounded bg-hud-danger/12 border border-hud-danger/40 text-xs text-red-200 leading-relaxed">
               {errorMessage}
             </div>
             <button
+              type="button"
               onClick={() => void bootstrapAuth()}
               className="w-full py-2.5 rounded bg-hud-cyan text-[#041820] font-bold text-xs flex items-center justify-center gap-2 hover:brightness-110 transition-all"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
               重新檢查驗證狀態
             </button>
           </div>
@@ -294,7 +296,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
             </p>
 
             {errorMessage && (
-              <div className="p-2.5 rounded bg-hud-amber/12 border border-hud-amber/35 text-xs text-hud-amber-bright">
+              <div role="alert" className="p-2.5 rounded bg-hud-amber/12 border border-hud-amber/35 text-xs text-hud-amber-bright">
                 {errorMessage}
               </div>
             )}
@@ -304,36 +306,38 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
                 href={config.hubUrl}
                 className="w-full py-2.5 rounded bg-hud-amber hover:bg-hud-amber-bright text-[#1f1200] font-bold text-xs tracking-wide flex items-center justify-center gap-2 shadow-hud-amber transition-all"
               >
-                <ExternalLink className="w-4 h-4" />
+                <ExternalLink className="w-4 h-4" aria-hidden="true" />
                 前往 Hub 登入（hub.peterswork.dpdns.org）
               </a>
 
               <button
+                type="button"
                 disabled={busy}
                 onClick={handleGitHubLogin}
                 className="w-full py-2.5 rounded bg-surface-high hover:bg-surface-bright border border-hud-cyan/30 text-hud-cyan-light font-semibold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
-                <LogIn className="w-4 h-4" />
+                <LogIn className="w-4 h-4" aria-hidden="true" />
                 使用 GitHub OAuth 直接登入
               </button>
 
               <button
+                type="button"
                 disabled={busy}
                 onClick={() => void bootstrapAuth()}
                 className="w-full py-2 rounded bg-surface-low hover:bg-surface-high border border-white/10 text-on-surface-muted hover:text-on-surface text-xs flex items-center justify-center gap-1.5 transition-colors"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 已完成登入？重新驗證
               </button>
             </div>
           </div>
         )}
 
-        <div className="pt-3 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-on-surface-muted">
+        <footer className="pt-3 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-on-surface-muted" lang="en">
           <span>AC 107-005D AVIONICS SIM</span>
           <span>AUTH VIA SUPABASE SSO</span>
-        </div>
+        </footer>
       </div>
-    </div>
+    </main>
   );
 };

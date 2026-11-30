@@ -29,6 +29,7 @@ import { BottomTelemetryDeck } from './components/BottomTelemetryDeck';
 import { FpvAttitudeOverlay } from './components/FpvAttitudeOverlay';
 import { HelpModal, RecordsModal } from './components/Modals';
 import { AuthContextValue } from './components/auth/AuthGate';
+import { X } from 'lucide-react';
 
 function createInitialRecords(): Record<SubjectId, SubjectRecord> {
   const out = {} as Record<SubjectId, SubjectRecord>;
@@ -104,7 +105,14 @@ export function App({ auth }: AppProps) {
   const [remainingFlightSec, setRemainingFlightSec] = useState(TOTAL_EXAM_LIMIT_SECONDS);
   const [subjectElapsedSec, setSubjectElapsedSec] = useState(0);
   const [telemetry, setTelemetry] = useState<TelemetryData>(INITIAL_TELEMETRY);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; urgent?: boolean } | null>(null);
+  const [toastPaused, setToastPaused] = useState(false);
+  const [liveAnnouncement, setLiveAnnouncement] = useState<{ message: string; urgent: boolean }>({
+    message: '',
+    urgent: false,
+  });
+  const toastPopoverRef = useRef<HTMLDivElement>(null);
+  const priorFocusRef = useRef<HTMLElement | null>(null);
 
   // Refs synced for 20Hz engine callback
   const stateRef = useRef({
@@ -126,15 +134,73 @@ export function App({ auth }: AppProps) {
     subjectElapsedSec,
   };
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const announceToAssistiveTech = useCallback((msg: string, urgent = false) => {
+    const docWithNotify = document as Document & {
+      ariaNotify?: (announcement: string, options?: { priority?: 'normal' | 'high' }) => void;
+    };
+    if (typeof docWithNotify.ariaNotify === 'function') {
+      docWithNotify.ariaNotify(msg, { priority: urgent ? 'high' : 'normal' });
+      return;
+    }
+    setLiveAnnouncement({ message: msg, urgent });
   }, []);
 
+  const dismissToast = useCallback((restoreFocus = false) => {
+    setToast(null);
+    if (restoreFocus && priorFocusRef.current && document.contains(priorFocusRef.current)) {
+      priorFocusRef.current.focus();
+      priorFocusRef.current = null;
+    }
+  }, []);
+
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = helpOpen || recordsOpen;
+
+  const showToast = useCallback(
+    (msg: string, urgent = false) => {
+      if (modalOpenRef.current) return;
+      if (document.activeElement instanceof HTMLElement) {
+        priorFocusRef.current = document.activeElement;
+      }
+      setToast({ message: msg, urgent });
+      announceToAssistiveTech(msg, urgent);
+    },
+    [announceToAssistiveTech]
+  );
+
+  // Sync native popover="manual" top-layer visibility with toast state
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3200);
+    const el = toastPopoverRef.current;
+    if (!el) return;
+    const supportsPopover =
+      typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
+
+    if (toast && !helpOpen && !recordsOpen) {
+      if (supportsPopover) {
+        try {
+          if (!el.matches(':popover-open')) {
+            el.showPopover();
+          }
+        } catch {
+          // ignore if already open or detached
+        }
+      }
+    } else if (supportsPopover) {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover();
+        }
+      } catch {
+        // ignore if already closed
+      }
+    }
+  }, [toast, helpOpen, recordsOpen]);
+
+  useEffect(() => {
+    if (!toast || toastPaused) return;
+    const t = setTimeout(() => setToast(null), toast.urgent ? 5000 : 3200);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, toastPaused]);
 
   const activeSubject = SUBJECTS.find((s) => s.id === activeSubjectId)!;
 
@@ -235,7 +301,7 @@ export function App({ auth }: AppProps) {
 
           if (res.justTriggeredEmergency) {
             audio.playEmergencyAlert();
-            showToast('⚠ 緊急返航口令！請立即原處懸停並按 [R] 確認！');
+            showToast('⚠ 緊急返航口令！請立即原處懸停並按 [R] 確認！', true);
           }
 
           if (res.completed) {
@@ -386,11 +452,7 @@ export function App({ auth }: AppProps) {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') {
-        setHelpOpen(false);
-        setRecordsOpen(false);
-        return;
-      }
+      // Native <dialog> handles Escape and focus isolation when any modal is open
       if (helpOpen || recordsOpen) return;
 
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
@@ -494,13 +556,19 @@ export function App({ auth }: AppProps) {
 
   const joystickLeftOffset = sidebarOpen ? 'left-[308px]' : 'left-6';
 
+  const supportsNativePopover =
+    typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
+
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-surface text-on-surface">
+    <div className="relative w-screen h-screen supports-[height:100dvh]:h-dvh overflow-hidden bg-surface text-on-surface">
       {/* 1. Full-Bleed Three.js 3D Airfield Canvas */}
-      <div ref={viewportRef} className="fixed inset-0 w-full h-full z-0" />
+      <main aria-label="3D 無人機術科模擬考場" className="fixed inset-0 w-full h-full z-0 select-none">
+        <div ref={viewportRef} className="w-full h-full" />
+      </main>
 
       {/* Subtle Cockpit Edge Vignette */}
       <div
+        aria-hidden="true"
         className="fixed inset-0 z-10 pointer-events-none"
         style={{
           background:
@@ -563,12 +631,52 @@ export function App({ auth }: AppProps) {
         windDir={windDir}
       />
 
-      {/* 6. Toast System Banner */}
-      {toast && (
-        <div className="fixed top-[4.8rem] left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-md hud-glass-strong border-hud-cyan/50 text-xs font-medium text-hud-cyan-light shadow-hud-cyan pointer-events-none">
-          {toast}
+      {/* 6. Accessible Toast System Region (Native popover="manual" + ariaNotify / live region fallback) */}
+      <div role="region" aria-label="系統通知">
+        <p className="sr-only">螢幕報讀器系統通知</p>
+        <div
+          className="sr-only"
+          aria-live={liveAnnouncement.urgent ? 'assertive' : 'polite'}
+          aria-atomic="true"
+        >
+          {liveAnnouncement.message}
         </div>
-      )}
+        <div
+          ref={toastPopoverRef}
+          id="aerofield-toast"
+          {...({ popover: 'manual' } as Record<string, string>)}
+          hidden={!supportsNativePopover && !(toast && !helpOpen && !recordsOpen)}
+          onFocus={() => setToastPaused(true)}
+          onBlur={() => setToastPaused(false)}
+          onMouseEnter={() => setToastPaused(true)}
+          onMouseLeave={() => setToastPaused(false)}
+          className={`hud-toast ${!supportsNativePopover ? 'fixed top-[4.8rem] left-1/2 -translate-x-1/2 z-40' : ''}`}
+        >
+          {toast && (
+            <div
+              className={`px-3.5 py-2 rounded-md hud-glass-strong text-xs font-medium flex items-center gap-2.5 shadow-hud-cyan ${
+                toast.urgent
+                  ? 'border-hud-danger/70 text-red-200'
+                  : 'border-hud-cyan/50 text-hud-cyan-light'
+              }`}
+            >
+              <span>{toast.message}</span>
+              <button
+                type="button"
+                aria-label="關閉通知"
+                {...({
+                  popovertarget: 'aerofield-toast',
+                  popovertargetaction: 'hide',
+                } as Record<string, string>)}
+                onClick={() => dismissToast(true)}
+                className="p-1 rounded hover:bg-white/10 text-on-surface-muted hover:text-white transition-colors shrink-0"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* 7. Mode 2 Dual Virtual Avionics Joysticks (positioned cleanly above Bottom Deck) */}
       {showJoystick && (

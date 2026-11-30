@@ -17,7 +17,12 @@ export const FpvAttitudeOverlay: React.FC<FpvAttitudeOverlayProps> = ({ visible,
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex items-center justify-center">
-      <svg viewBox="0 0 420 260" className="w-[380px] h-[240px] opacity-85">
+      <svg
+        viewBox="0 0 420 260"
+        role="img"
+        aria-label={`FPV 人工地平線：速度 ${telemetry.groundSpeed.toFixed(1)} 公尺每秒，高度 ${telemetry.y.toFixed(1)} 公尺`}
+        className="w-[380px] h-[240px] opacity-85"
+      >
         <defs>
           <clipPath id="fpvClip">
             <rect x="60" y="30" width="300" height="200" rx="8" />
