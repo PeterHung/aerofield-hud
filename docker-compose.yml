@@ -1,0 +1,10 @@
+services:
+  aerofield-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aerofield-web
+    restart: unless-stopped
+    ports:
+      # 若 GCP VM 主機已有 Nginx / Caddy / Cloudflare Tunnel 佔用 80，可改為 "8080:80" 再反向代理
+      - "${AEROFIELD_PORT:-8080}:80"
