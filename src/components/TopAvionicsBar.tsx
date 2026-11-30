@@ -12,7 +12,9 @@ import {
   Compass,
   Eye,
   Gamepad2,
+  Home,
   Layers,
+  LogOut,
   Maximize2,
   Minimize2,
   PanelLeftClose,
@@ -40,6 +42,10 @@ interface TopAvionicsBarProps {
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
   motorsArmed: boolean;
+  authEnabled?: boolean;
+  userLabel?: string;
+  hubUrl?: string;
+  onSignOut?: () => void;
 }
 
 function formatClock(sec: number): string {
@@ -66,6 +72,10 @@ export const TopAvionicsBar: React.FC<TopAvionicsBarProps> = ({
   sidebarOpen,
   onToggleSidebar,
   motorsArmed,
+  authEnabled,
+  userLabel,
+  hubUrl,
+  onSignOut,
 }) => {
   const dims = FIELD_DIMENSIONS[fieldClass];
 
@@ -239,6 +249,32 @@ export const TopAvionicsBar: React.FC<TopAvionicsBarProps> = ({
           <BookOpen className="w-3.5 h-3.5" />
           <span>操作說明</span>
         </button>
+
+        {authEnabled && (
+          <div className="flex items-center gap-1 pl-1 border-l border-white/10">
+            {hubUrl && (
+              <a
+                href={hubUrl}
+                title="返回 Peter's Work Hub"
+                className="p-1.5 rounded bg-surface-high/85 hover:bg-surface-bright border border-white/10 text-hud-cyan-light transition-colors"
+              >
+                <Home className="w-3.5 h-3.5" />
+              </a>
+            )}
+            {onSignOut && (
+              <button
+                onClick={onSignOut}
+                title={`登出 (${userLabel || '已登入'})`}
+                className="px-2 py-1.5 rounded bg-surface-high/85 hover:bg-hud-danger/25 border border-white/10 hover:border-hud-danger/40 text-on-surface-muted hover:text-hud-danger text-xs flex items-center gap-1 transition-colors whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden 2xl:inline max-w-[84px] truncate font-mono text-[10px]">
+                  {userLabel || '登出'}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );

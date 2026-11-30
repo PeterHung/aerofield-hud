@@ -28,6 +28,7 @@ import { VirtualJoystick } from './components/VirtualJoystick';
 import { BottomTelemetryDeck } from './components/BottomTelemetryDeck';
 import { FpvAttitudeOverlay } from './components/FpvAttitudeOverlay';
 import { HelpModal, RecordsModal } from './components/Modals';
+import { AuthContextValue } from './components/auth/AuthGate';
 
 function createInitialRecords(): Record<SubjectId, SubjectRecord> {
   const out = {} as Record<SubjectId, SubjectRecord>;
@@ -65,7 +66,11 @@ const INITIAL_TELEMETRY: TelemetryData = {
   altError: 0,
 };
 
-export function App() {
+interface AppProps {
+  auth?: AuthContextValue;
+}
+
+export function App({ auth }: AppProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<DroneSimulatorEngine | null>(null);
   const audioRef = useRef<AvionicsAudioEngine | null>(null);
@@ -524,6 +529,10 @@ export function App() {
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((p) => !p)}
         motorsArmed={telemetry.motorsArmed}
+        authEnabled={auth?.enabled}
+        userLabel={auth?.userLabel}
+        hubUrl={auth?.hubUrl}
+        onSignOut={auth ? () => void auth.onSignOut() : undefined}
       />
 
       {/* 4. Left Collapsible Syllabus & Settings Sidebar */}
